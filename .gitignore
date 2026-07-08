@@ -1,0 +1,17 @@
+/build/
+/docs/_build/
+
+*.pyc
+__pycache__/
+
+*.o
+*.obj
+*.exe
+*.dll
+*.dll.a
+*.gir
+*.typelib
+*.vapi
+
+.DS_Store
+Thumbs.db
