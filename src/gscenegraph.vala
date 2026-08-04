@@ -12,9 +12,6 @@ namespace GSceneGraph {
         private const uint UNSIGNED_INT = 0x1405;
         private const uint TRIANGLES = 0x0004;
         private const uint LINES = 0x0001;
-        private const uint FRONT_AND_BACK = 0x0408;
-        private const uint LINE_MODE = 0x1B01;
-        private const uint FILL_MODE = 0x1B02;
         private const uint VERTEX_SHADER = 0x8B31;
         private const uint FRAGMENT_SHADER = 0x8B30;
         private const uint COMPILE_STATUS = 0x8B81;
@@ -45,7 +42,6 @@ namespace GSceneGraph {
         [CCode (cname = "gsg_gl_blend_func")] private extern static void blend_func (uint sfactor, uint dfactor);
         [CCode (cname = "gsg_gl_line_width")] private extern static void line_width (float width);
         [CCode (cname = "gsg_gl_depth_mask")] private extern static void depth_mask (uchar enabled);
-        [CCode (cname = "gsg_gl_polygon_mode")] private extern static void polygon_mode (uint face, uint mode);
 
         [CCode (cname = "gsg_gl_gen_vertex_arrays")] private extern static void gen_vertex_arrays (int n, [CCode (array_length = false)] uint[] arrays);
         [CCode (cname = "gsg_gl_bind_vertex_array")] private extern static void bind_vertex_array (uint array);
@@ -3012,7 +3008,6 @@ namespace GSceneGraph {
             GL.enable (GL.DEPTH_TEST);
             GL.enable (GL.BLEND);
             GL.blend_func (GL.SRC_ALPHA, GL.ONE_MINUS_SRC_ALPHA);
-            GL.polygon_mode (GL.FRONT_AND_BACK, wireframe ? GL.LINE_MODE : GL.FILL_MODE);
         }
 
         public void begin_transparent_pass () {
@@ -3031,6 +3026,11 @@ namespace GSceneGraph {
             Color albedo = material.albedo;
             float resolved_opacity = (float) clamp (opacity, 0.0, 1.0);
             uint texture_id = 0;
+
+            if (wireframe) {
+                draw_wireframe_mesh (node, model, albedo.with_alpha (resolved_opacity));
+                return;
+            }
 
             if (material.texture != null) {
                 texture_id = material.texture.ensure_uploaded ();
@@ -3068,6 +3068,50 @@ namespace GSceneGraph {
             GL.bind_texture (GL.TEXTURE_2D, 0);
         }
 
+        private void draw_wireframe_mesh (MeshNode node, Mat4 model, Color color) {
+            float[] mesh_data = node.mesh.vertex_data;
+            var line_data = new FloatBuilder ();
+
+            if (node.uses_indices) {
+                for (int i = 0; i + 2 < node.index_count; i += 3) {
+                    uint a = node.mesh.index_data[i];
+                    uint b = node.mesh.index_data[i + 1];
+                    uint c = node.mesh.index_data[i + 2];
+
+                    append_wire_edge (mesh_data, a, b, line_data);
+                    append_wire_edge (mesh_data, b, c, line_data);
+                    append_wire_edge (mesh_data, c, a, line_data);
+                }
+            } else {
+                for (uint i = 0; i + 2 < node.vertex_count; i += 3) {
+                    append_wire_edge (mesh_data, i, i + 1, line_data);
+                    append_wire_edge (mesh_data, i + 1, i + 2, line_data);
+                    append_wire_edge (mesh_data, i + 2, i, line_data);
+                }
+            }
+
+            float[] vertices = line_data.to_array ();
+            if (vertices.length > 0) {
+                draw_debug_vertices_with_model (vertices, GL.LINES, color, 1.0f, model);
+            }
+        }
+
+        private void append_wire_edge (float[] mesh_data, uint first, uint second, FloatBuilder line_data) {
+            append_wire_vertex (mesh_data, first, line_data);
+            append_wire_vertex (mesh_data, second, line_data);
+        }
+
+        private void append_wire_vertex (float[] mesh_data, uint vertex_index, FloatBuilder line_data) {
+            int source = (int) vertex_index * 8;
+            if (source + 7 >= mesh_data.length) {
+                return;
+            }
+
+            for (int i = 0; i < 8; i++) {
+                line_data.add (mesh_data[source + i]);
+            }
+        }
+
         public void draw_bounds (Bounds3D bounds, Color color, float line_width = 2.0f) {
             if (!bounds.valid) {
                 return;
@@ -3101,6 +3145,10 @@ namespace GSceneGraph {
         }
 
         private void draw_debug_vertices (float[] data, uint mode, Color color, float width = 1.0f) {
+            draw_debug_vertices_with_model (data, mode, color, width, Mat4.identity ());
+        }
+
+        private void draw_debug_vertices_with_model (float[] data, uint mode, Color color, float width, Mat4 model) {
             if (data.length < 8) {
                 return;
             }
@@ -3123,8 +3171,8 @@ namespace GSceneGraph {
             GL.vertex_attrib_pointer (2, 2, GL.FLOAT, 0, stride, (void*) (6 * (int) sizeof (float)));
 
             GL.use_program (_program);
-            GL.uniform_matrix4fv (_model_location, 1, 0, Mat4.identity ().to_array ());
-            GL.uniform_matrix3fv (_normal_matrix_location, 1, 0, Mat4.identity ().normal_matrix3 ());
+            GL.uniform_matrix4fv (_model_location, 1, 0, model.to_array ());
+            GL.uniform_matrix3fv (_normal_matrix_location, 1, 0, model.normal_matrix3 ());
             GL.uniform_matrix4fv (_view_location, 1, 0, _view.to_array ());
             GL.uniform_matrix4fv (_projection_location, 1, 0, _projection.to_array ());
             GL.uniform3f (_camera_position_location, _camera_position.x, _camera_position.y, _camera_position.z);
@@ -3218,7 +3266,10 @@ namespace GSceneGraph {
         }
 
         private const string VERTEX_SHADER_SOURCE = """
-            #version 330 core
+            #version 300 es
+            precision highp float;
+            precision highp int;
+
             layout (location = 0) in vec3 a_position;
             layout (location = 1) in vec3 a_normal;
             layout (location = 2) in vec2 a_uv;
@@ -3242,7 +3293,10 @@ namespace GSceneGraph {
         """;
 
         private const string FRAGMENT_SHADER_SOURCE = """
-            #version 330 core
+            #version 300 es
+            precision highp float;
+            precision highp int;
+
             struct Light {
                 int kind;
                 vec3 position;
@@ -3679,7 +3733,8 @@ namespace GSceneGraph {
             has_depth_buffer = true;
             has_stencil_buffer = false;
             auto_render = false;
-            set_required_version (3, 3);
+            set_allowed_apis (Gdk.GLAPI.GLES);
+            set_required_version (3, 0);
             set_focusable (true);
             install_camera_input ();
 
@@ -4164,6 +4219,11 @@ namespace GSceneGraph {
 
             if (get_error () != null) {
                 warning ("Unable to create Gtk.GLArea context: %s", get_error ().message);
+                return;
+            }
+
+            if (get_api () != Gdk.GLAPI.GLES) {
+                warning ("Gtk.GLArea created a non-GLES context");
                 return;
             }
 

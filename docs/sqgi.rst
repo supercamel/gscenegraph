@@ -8,7 +8,7 @@ SQGI is Squirrel with GObject Introspection support. |project| emits
 ``GSceneGraph-0.1.gir`` and ``GSceneGraph-0.1.typelib`` so Squirrel scripts can
 import and use the widget.
 
-Build the local typelib:
+``meson compile`` builds the local typelib. To refresh it explicitly:
 
 .. code-block:: powershell
 

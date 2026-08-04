@@ -8,10 +8,10 @@ Build-time requirements:
 
 * Vala
 * Meson and Ninja
-* GTK 4 development files
+* GTK 4.12 or newer development files
 * gdk-pixbuf development files
 * epoxy, discovered with ``pkg-config``
-* GObject Introspection tools if you want GIR/typelib output
+* GObject Introspection development files and tools
 * Assimp development files if you want model import and animation import
 
 Assimp is optional at build time. When ``pkg-config`` can find ``assimp``,
@@ -76,7 +76,7 @@ Installed Files
 Local Typelib for SQGI
 ----------------------
 
-Before installation, build a local typelib for examples:
+``meson compile`` builds a local typelib for examples. To refresh it explicitly:
 
 .. code-block:: powershell
 

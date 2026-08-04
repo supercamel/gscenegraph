@@ -9,7 +9,6 @@ void gsg_gl_enable (unsigned int cap);
 void gsg_gl_blend_func (unsigned int sfactor, unsigned int dfactor);
 void gsg_gl_line_width (float width);
 void gsg_gl_depth_mask (unsigned char enabled);
-void gsg_gl_polygon_mode (unsigned int face, unsigned int mode);
 
 void gsg_gl_gen_vertex_arrays (int n, unsigned int *arrays);
 void gsg_gl_bind_vertex_array (unsigned int array);

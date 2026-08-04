@@ -1,6 +1,6 @@
 # GSceneGraph
 
-`GSceneGraph.GLSceneView` is a GTK 4 `Gtk.GLArea` widget written in Vala for rendering a 3D scene graph.
+`GSceneGraph.GLSceneView` is a GTK 4 `Gtk.GLArea` widget written in Vala for rendering a 3D scene graph with OpenGL ES 3.0.
 
 Full documentation lives in `docs/` and is configured for Read the Docs with `.readthedocs.yaml`.
 
@@ -74,7 +74,7 @@ Install now includes:
 
 ## SQGI Demos
 
-SQGI consumes GObject Introspection data, so build the local typelib first:
+Meson builds the local GObject Introspection typelib. To refresh it explicitly:
 
 ```powershell
 .\scripts\build-local-typelib.cmd

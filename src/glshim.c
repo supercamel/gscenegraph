@@ -45,12 +45,6 @@ gsg_gl_depth_mask (unsigned char enabled)
 }
 
 void
-gsg_gl_polygon_mode (unsigned int face, unsigned int mode)
-{
-    glPolygonMode (face, mode);
-}
-
-void
 gsg_gl_gen_vertex_arrays (int n, unsigned int *arrays)
 {
     glGenVertexArrays (n, arrays);

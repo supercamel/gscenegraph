@@ -16,7 +16,7 @@ Important properties:
   ``selected_node``.
 * ``show_selection_bounds``: draws selected-node bounds.
 * ``show_debug_bounds``: draws visible scene bounds.
-* ``show_wireframe``: renders meshes with polygon wireframe mode.
+* ``show_wireframe``: renders meshes with an OpenGL ES compatible line pass.
 * ``last_pick``: the last successful ``PickHit``.
 * ``selected_node``: current selected node.
 
@@ -84,7 +84,7 @@ The current renderer is intentionally direct:
   triangle data.
 * Transparent meshes are rendered after opaque meshes and sorted back to front.
 * The shader uses a normal matrix so non-uniform scale does not break normals.
-* ``GLSceneView.show_wireframe`` enables OpenGL polygon wireframe mode.
+* ``GLSceneView.show_wireframe`` draws an OpenGL ES compatible line pass.
 * PBR-facing material fields exist, but the current shader remains
   Phong-style.
 
