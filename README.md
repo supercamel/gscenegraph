@@ -2,6 +2,10 @@
 
 `GSceneGraph.GLSceneView` is a GTK 4 `Gtk.GLArea` widget written in Vala for rendering a 3D scene graph with OpenGL ES 3.0.
 
+| Primitives demo | Camera and lights demo |
+|:---:|:---:|
+| ![Colored cube, cylinder, and sphere rendered by GSceneGraph](docs/images/demo.png) | ![Row of cubes illuminated by red and blue point lights](docs/images/camera-lights.png) |
+
 Full documentation lives in `docs/` and is configured for Read the Docs with `.readthedocs.yaml`.
 
 It includes:
