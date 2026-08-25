@@ -513,6 +513,18 @@ namespace GSceneGraph {
             get { return _max; }
         }
 
+        // Scalar accessors make bounds components straightforward for GI
+        // languages that cannot introspect fields of returned Vec3 records.
+        public float min_x { get { return _valid ? _min.x : 0.0f; } }
+        public float min_y { get { return _valid ? _min.y : 0.0f; } }
+        public float min_z { get { return _valid ? _min.z : 0.0f; } }
+        public float max_x { get { return _valid ? _max.x : 0.0f; } }
+        public float max_y { get { return _valid ? _max.y : 0.0f; } }
+        public float max_z { get { return _valid ? _max.z : 0.0f; } }
+        public float size_x { get { return _valid ? _max.x - _min.x : 0.0f; } }
+        public float size_y { get { return _valid ? _max.y - _min.y : 0.0f; } }
+        public float size_z { get { return _valid ? _max.z - _min.z : 0.0f; } }
+
         public Vec3 center {
             get {
                 if (!_valid) {
@@ -1305,15 +1317,52 @@ namespace GSceneGraph {
         }
 
         public void look_at (Vec3 target) {
+            look_at_with_up (target, Vec3 (0.0f, 1.0f, 0.0f));
+        }
+
+        public void look_at_with_up (Vec3 target, Vec3 up_hint) {
             var direction = target.subtract (position).normalized ();
             if (direction.length () <= 0.00001f) {
                 return;
             }
 
+            var resolved_up = up_hint.normalized ();
+            if (resolved_up.length () <= 0.00001f) {
+                resolved_up = Vec3 (0.0f, 1.0f, 0.0f);
+            }
+            if (Math.fabs (Vec3.dot (direction, resolved_up)) > 0.999f) {
+                resolved_up = Math.fabs (direction.z) < 0.999f
+                    ? Vec3 (0.0f, 0.0f, 1.0f)
+                    : Vec3 (1.0f, 0.0f, 0.0f);
+            }
+
+            var right = Vec3.cross (direction, resolved_up).normalized ();
+            var up = Vec3.cross (right, direction).normalized ();
+            // Rotation matrix columns are camera right, up, and backward.
+            // Extract the Node Z-Y-X Euler representation from that basis.
+            float r00 = right.x;
+            float r10 = right.y;
+            float r20 = right.z;
+            float r21 = up.z;
+            float r22 = -direction.z;
+            float r01 = up.x;
+            float r11 = up.y;
+
+            float ry = (float) Math.asin (clamp (-r20, -1.0, 1.0));
+            float cos_y = (float) Math.cos (ry);
+            float rx;
+            float rz;
+            if (Math.fabs (cos_y) > 0.00001f) {
+                rx = (float) Math.atan2 (r21, r22);
+                rz = (float) Math.atan2 (r10, r00);
+            } else {
+                rx = 0.0f;
+                rz = (float) Math.atan2 (-r01, r11);
+            }
             rotation = Vec3 (
-                (float) Math.asin (clamp (direction.y, -1.0, 1.0)),
-                (float) Math.atan2 (-direction.x, -direction.z),
-                0.0f
+                rx,
+                ry,
+                rz
             );
         }
 
@@ -1321,22 +1370,20 @@ namespace GSceneGraph {
             look_at (Vec3 (x, y, z));
         }
 
+        public void look_at_with_up_xyz (float x, float y, float z, float up_x, float up_y, float up_z) {
+            look_at_with_up (Vec3 (x, y, z), Vec3 (up_x, up_y, up_z));
+        }
+
         public Vec3 forward_vector () {
-            float cy = (float) Math.cos (rotation.y);
-            float sy = (float) Math.sin (rotation.y);
-            float cp = (float) Math.cos (rotation.x);
-            float sp = (float) Math.sin (rotation.x);
-            return Vec3 (-sy * cp, sp, -cy * cp).normalized ();
+            return global_matrix ().transform_direction (Vec3 (0.0f, 0.0f, -1.0f)).normalized ();
         }
 
         public Vec3 right_vector () {
-            float cy = (float) Math.cos (rotation.y);
-            float sy = (float) Math.sin (rotation.y);
-            return Vec3 (cy, 0.0f, -sy).normalized ();
+            return global_matrix ().transform_direction (Vec3 (1.0f, 0.0f, 0.0f)).normalized ();
         }
 
         public Vec3 up_vector () {
-            return Vec3.cross (right_vector (), forward_vector ()).normalized ();
+            return global_matrix ().transform_direction (Vec3 (0.0f, 1.0f, 0.0f)).normalized ();
         }
 
         public bool frame_bounds (Bounds3D bounds, float padding = 1.25f) {
@@ -1368,6 +1415,32 @@ namespace GSceneGraph {
 
         public bool frame_node (Node node, float padding = 1.25f) {
             return frame_bounds (node.get_visible_world_bounds (), padding);
+        }
+
+        public bool frame_bounds_from_direction (Bounds3D bounds, Vec3 view_direction, Vec3 up, float padding = 1.25f) {
+            if (!bounds.valid) {
+                return false;
+            }
+
+            Vec3 offset_direction = view_direction.normalized ();
+            if (offset_direction.length () <= 0.00001f) {
+                return false;
+            }
+
+            Vec3 target = bounds.center;
+            float radius = float.max (0.05f, bounds.radius * float.max (1.0f, padding));
+            float distance;
+            if (projection == CameraProjection.ORTHOGRAPHIC) {
+                orthographic_height = float.max (radius * 2.0f, 0.1f);
+                distance = radius * 2.0f;
+            } else {
+                float half_fov = float.max (0.05f, fov_y * 0.5f);
+                distance = radius / (float) Math.sin (half_fov);
+            }
+
+            position = target.add (offset_direction.scale_by (distance));
+            look_at_with_up (target, up);
+            return true;
         }
 
         public Mat4 view_matrix () {
@@ -1764,7 +1837,9 @@ namespace GSceneGraph {
         }
 
         public void set_vertex_data (float[] value) {
-            vertex_data = value;
+            // GI callers (including SQGI) own the temporary marshalled array.
+            // Keep an independent copy for the lifetime of the mesh.
+            vertex_data = value.copy ();
             vertex_count = vertex_data.length / 8;
             bounding_radius = 0.0f;
             local_bounds.set_empty ();
@@ -1780,7 +1855,7 @@ namespace GSceneGraph {
         }
 
         public void set_index_data (uint[] value) {
-            index_data = value;
+            index_data = value.copy ();
             index_count = index_data.length;
         }
     }
@@ -3827,6 +3902,31 @@ namespace GSceneGraph {
             return framed;
         }
 
+        public bool frame_scene_from_direction_xyz (
+            float view_x,
+            float view_y,
+            float view_z,
+            float up_x,
+            float up_y,
+            float up_z,
+            float padding = 1.25f
+        ) {
+            var bounds = scene.get_visible_world_bounds ();
+            bool framed = scene.camera.frame_bounds_from_direction (
+                bounds,
+                Vec3 (view_x, view_y, view_z),
+                Vec3 (up_x, up_y, up_z),
+                padding
+            );
+            if (framed && _camera_control_mode == CameraControlMode.ORBIT) {
+                _orbit_target = bounds.center;
+                sync_orbit_from_camera ();
+            }
+            camera_controlled ();
+            queue_render ();
+            return framed;
+        }
+
         public CameraBookmark save_camera_bookmark () {
             return new CameraBookmark (scene.camera);
         }
@@ -4156,22 +4256,11 @@ namespace GSceneGraph {
         }
 
         private Vec3 camera_forward_vector () {
-            var rotation = scene.camera.rotation;
-            float cos_pitch = (float) Math.cos (rotation.x);
-            return Vec3 (
-                -((float) Math.sin (rotation.y)) * cos_pitch,
-                (float) Math.sin (rotation.x),
-                -((float) Math.cos (rotation.y)) * cos_pitch
-            ).normalized ();
+            return scene.camera.forward_vector ();
         }
 
         private Vec3 camera_right_vector () {
-            var rotation = scene.camera.rotation;
-            return Vec3 (
-                (float) Math.cos (rotation.y),
-                0.0f,
-                -((float) Math.sin (rotation.y))
-            ).normalized ();
+            return scene.camera.right_vector ();
         }
 
         private void sync_orbit_from_camera () {
