@@ -2,6 +2,12 @@
 
 #include <epoxy/gl.h>
 
+int
+gsg_gl_is_desktop (void)
+{
+    return epoxy_is_desktop_gl ();
+}
+
 void
 gsg_gl_viewport (int x, int y, int width, int height)
 {
@@ -144,6 +150,12 @@ void
 gsg_gl_attach_shader (unsigned int program, unsigned int shader)
 {
     glAttachShader (program, shader);
+}
+
+void
+gsg_gl_bind_attrib_location (unsigned int program, unsigned int index, const char *name)
+{
+    glBindAttribLocation (program, index, name);
 }
 
 void

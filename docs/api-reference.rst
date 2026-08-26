@@ -60,7 +60,7 @@ Rendering Data
   values, shadow flags, texture, imported texture path, and UV transform.
 
 ``Texture2D``
-  Image texture loaded through gdk-pixbuf and uploaded lazily to OpenGL ES.
+  Image texture loaded through gdk-pixbuf and uploaded lazily to OpenGL.
 
 Scene and View
 --------------

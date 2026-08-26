@@ -2,7 +2,7 @@ GSceneGraph
 ===========
 
 |project| is a GTK 4 ``Gtk.GLArea`` widget written in Vala for building
-interactive OpenGL ES 3.0 scene graph views.
+interactive OpenGL 3.0 and OpenGL ES 3.0 scene graph views.
 
 It provides hierarchical nodes, cameras, lights, primitives, materials,
 textures, picking, camera controls, Assimp imports, transform-keyframe

@@ -1,6 +1,6 @@
 # GSceneGraph
 
-`GSceneGraph.GLSceneView` is a GTK 4 `Gtk.GLArea` widget written in Vala for rendering a 3D scene graph with OpenGL ES 3.0.
+`GSceneGraph.GLSceneView` is a GTK 4 `Gtk.GLArea` widget written in Vala for rendering a 3D scene graph with OpenGL 3.0 or OpenGL ES 3.0. The available API is selected at runtime, including desktop OpenGL on Windows.
 
 | Primitives demo | Camera and lights demo |
 |:---:|:---:|

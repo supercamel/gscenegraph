@@ -2,6 +2,7 @@
 
 #include <stddef.h>
 
+int gsg_gl_is_desktop (void);
 void gsg_gl_viewport (int x, int y, int width, int height);
 void gsg_gl_clear_color (float r, float g, float b, float a);
 void gsg_gl_clear (unsigned int mask);
@@ -28,6 +29,7 @@ void gsg_gl_get_shader_iv (unsigned int shader, unsigned int pname, int *param);
 void gsg_gl_delete_shader (unsigned int shader);
 unsigned int gsg_gl_create_program (void);
 void gsg_gl_attach_shader (unsigned int program, unsigned int shader);
+void gsg_gl_bind_attrib_location (unsigned int program, unsigned int index, const char *name);
 void gsg_gl_link_program (unsigned int program);
 void gsg_gl_get_program_iv (unsigned int program, unsigned int pname, int *param);
 void gsg_gl_use_program (unsigned int program);

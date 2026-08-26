@@ -18,6 +18,10 @@ Assimp is optional at build time. When ``pkg-config`` can find ``assimp``,
 Meson enables the loader automatically. If Assimp is not found,
 ``AssimpLoader.is_available()`` returns false.
 
+At runtime, the renderer accepts either OpenGL 3.0 or OpenGL ES 3.0 and uses
+the API selected by GTK. This permits desktop OpenGL on Windows while retaining
+OpenGL ES support on platforms that provide it.
+
 Configure and Compile
 ---------------------
 

@@ -35,6 +35,7 @@ namespace GSceneGraph {
         private const uint CLAMP_TO_EDGE = 0x812F;
         private const uint UNPACK_ALIGNMENT = 0x0CF5;
 
+        [CCode (cname = "gsg_gl_is_desktop")] private extern static bool is_desktop ();
         [CCode (cname = "gsg_gl_viewport")] private extern static void viewport (int x, int y, int width, int height);
         [CCode (cname = "gsg_gl_clear_color")] private extern static void clear_color (float r, float g, float b, float a);
         [CCode (cname = "gsg_gl_clear")] private extern static void clear (uint mask);
@@ -61,6 +62,7 @@ namespace GSceneGraph {
         [CCode (cname = "gsg_gl_delete_shader")] private extern static void delete_shader (uint shader);
         [CCode (cname = "gsg_gl_create_program")] private extern static uint create_program ();
         [CCode (cname = "gsg_gl_attach_shader")] private extern static void attach_shader (uint program, uint shader);
+        [CCode (cname = "gsg_gl_bind_attrib_location")] private extern static void bind_attrib_location (uint program, uint index, string name);
         [CCode (cname = "gsg_gl_link_program")] private extern static void link_program (uint program);
         [CCode (cname = "gsg_gl_get_program_iv")] private extern static void get_program_iv (uint program, uint pname, out int param);
         [CCode (cname = "gsg_gl_use_program")] private extern static void use_program (uint program);
@@ -3045,7 +3047,8 @@ namespace GSceneGraph {
         public bool wireframe { get; set; default = false; }
 
         public MeshRenderer () throws Error {
-            _program = create_program (VERTEX_SHADER_SOURCE, FRAGMENT_SHADER_SOURCE);
+            string shader_preamble = GL.is_desktop () ? GL_SHADER_PREAMBLE : GLES_SHADER_PREAMBLE;
+            _program = create_program (shader_preamble + VERTEX_SHADER_SOURCE, shader_preamble + FRAGMENT_SHADER_SOURCE);
             _model_location = GL.get_uniform_location (_program, "u_model");
             _normal_matrix_location = GL.get_uniform_location (_program, "u_normal_matrix");
             _view_location = GL.get_uniform_location (_program, "u_view");
@@ -3309,6 +3312,9 @@ namespace GSceneGraph {
 
             GL.attach_shader (program, vertex);
             GL.attach_shader (program, fragment);
+            GL.bind_attrib_location (program, 0, "a_position");
+            GL.bind_attrib_location (program, 1, "a_normal");
+            GL.bind_attrib_location (program, 2, "a_uv");
             GL.link_program (program);
 
             int linked = 0;
@@ -3340,14 +3346,18 @@ namespace GSceneGraph {
             return shader;
         }
 
-        private const string VERTEX_SHADER_SOURCE = """
-            #version 300 es
+        private const string GLES_SHADER_PREAMBLE = """#version 300 es
             precision highp float;
             precision highp int;
+        """;
 
-            layout (location = 0) in vec3 a_position;
-            layout (location = 1) in vec3 a_normal;
-            layout (location = 2) in vec2 a_uv;
+        private const string GL_SHADER_PREAMBLE = """#version 130
+        """;
+
+        private const string VERTEX_SHADER_SOURCE = """
+            in vec3 a_position;
+            in vec3 a_normal;
+            in vec2 a_uv;
 
             uniform mat4 u_model;
             uniform mat3 u_normal_matrix;
@@ -3368,10 +3378,6 @@ namespace GSceneGraph {
         """;
 
         private const string FRAGMENT_SHADER_SOURCE = """
-            #version 300 es
-            precision highp float;
-            precision highp int;
-
             struct Light {
                 int kind;
                 vec3 position;
@@ -3808,7 +3814,7 @@ namespace GSceneGraph {
             has_depth_buffer = true;
             has_stencil_buffer = false;
             auto_render = false;
-            set_allowed_apis (Gdk.GLAPI.GLES);
+            set_allowed_apis (Gdk.GLAPI.GL | Gdk.GLAPI.GLES);
             set_required_version (3, 0);
             set_focusable (true);
             install_camera_input ();
@@ -4311,8 +4317,9 @@ namespace GSceneGraph {
                 return;
             }
 
-            if (get_api () != Gdk.GLAPI.GLES) {
-                warning ("Gtk.GLArea created a non-GLES context");
+            Gdk.GLAPI api = get_api ();
+            if (api != Gdk.GLAPI.GL && api != Gdk.GLAPI.GLES) {
+                warning ("Gtk.GLArea created an unsupported GL context");
                 return;
             }
 
